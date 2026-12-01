@@ -7,7 +7,23 @@ else
     echo "DontEdit.sh not found!"
     exit 1
 fi
-#!/bin/bash
+# checks for the file that contains the settings for the APT install confirmation
+if [ -f "settings.config" ]; then
+    source settings.config
+else
+    echo "settings.config not found!"
+    echo "would you like me to make it for you"
+    read -p "Enter your choice (y/n): " choice
+    if [[ "${choice}" =~ ^[Yy]$ ]]; then
+        echo "# Set to True to install APT packages without confirmation prompts." > settings.config
+        echo "# Set to False (or omit this file) to use APT's default confirmation behavior." >> settings.config
+        echo "# True for auto install without having to press Y" >> settings.config
+        echo "# False for having to press Y so you know what getting installed better" >> settings.config
+        echo "" >> settings.config
+        echo "APTInstallYes=True" >> settings.config
+        echo "settings.config created."
+    fi
+fi
 
 # Detect Linux package manager
 if command -v apt >/dev/null 2>&1; then
@@ -20,6 +36,23 @@ else
     echo "Unsupported Linux package manager."
     exit 1
 fi
+
+SETTINGS="$(dirname "$0")/settings.config"
+APTInstallYes=False
+
+if [[ -f "$SETTINGS" ]]; then
+    while IFS= read -r setting_line || [[ -n "$setting_line" ]]; do
+        setting_line="${setting_line%$'\r'}"
+        [[ "$setting_line" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+        if [[ "$setting_line" =~ ^[[:space:]]*APTInstallYes[[:space:]]*=[[:space:]]*(True|False)[[:space:]]*$ ]]; then
+            APTInstallYes="${BASH_REMATCH[1]}"
+        else
+            echo "Invalid setting in ${SETTINGS}; expected APTInstallYes=True or APTInstallYes=False." >&2
+            exit 1
+        fi
+    done < "$SETTINGS"
+fi
+
 
 PackageVersion(){
     echo "_________LINUX PACKAGE VERSION CHECK________"
